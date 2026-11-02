@@ -1,4 +1,4 @@
-name = "angels-host-api3"
+name = "angels-hosts-api3"
 main = "index.js"
 compatibility_date = "2024-06-01"
 
