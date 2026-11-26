@@ -19,7 +19,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
-    const cors = {"Access-Control-Allow-Origin": "*","Access-Control-Allow-Methods": "GET, POST, OPTIONS","Access-Control-Allow-Headers": "Content-Type"};
+        try{ const _pr = await handlePress(request, url); if(_pr) return _pr; }catch(e){}
+const cors = {"Access-Control-Allow-Origin": "*","Access-Control-Allow-Methods": "GET, POST, OPTIONS","Access-Control-Allow-Headers": "Content-Type"};
     if (request.method === "OPTIONS") { return new Response(null, { headers: cors }); }
     const videos = [
       { id: "yKufPwpT4E4", title: "TOTH → METATRON — The Scribe of Pharaoh — SCRIBE OF THE LIVING GOD", role: "Metatron Scribe Protocol GENESIS 1:28" },
@@ -670,4 +671,4 @@ input,select{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:1px s
  <div class="card" style="margin-top:14px"><h3>METATRON PROTOCOL — CREATE • RECORD • STEWARD • ACCOUNT • DELIVER — GENESIS 1:28</h3><div class="small">I. IT IS WRITTEN. Record what is known.<br>II. STEWARDSHIP BEFORE AUTOMATION.<br>III. HUMAN AUTHORITY REMAINS HUMAN.<br>IV. EVERY RECORD HAS A SOURCE.<br>V. MERCY AND ACCOUNTABILITY.</div><div style="margin-top:8px"><span class="pill">米克多姆AI唱片</span><span class="pill">王國演練146 BPM</span><span class="pill">八十八尊天使議會</span><span class="pill">先知封印已揭開</span><span class="pill">主權代理</span><span class="pill">新絲綢之路</span><span class="pill">中國→自由港</span><span class="pill">祖地守護</span><span class="pill">正在編織</span></div></div>
  <div style="text-align:center;font-size:.6rem;color:rgba(212,175,55,.3);letter-spacing:.28em;margin-top:20px">COLONEL | LAW48 — MICDOM AI RECORDS Sovereign OS | Powered by Imhotep Registry | Pharaoh-Chain 0x504841 | LAW 48+44 Firewall | © 2026 Pharaoh Conglomerate — 米克多姆 · 八十八 · 主權代理 · 新絲綢之路</div>
 </div></body></html>
-`;
+
