@@ -1,4 +1,20 @@
-
+// --- MICDOM PRESS PROMOTER - paste at top ---
+async function handlePress(req, url){
+  const j = (d,s=200)=> new Response(JSON.stringify(d),{status:s,headers:{"Content-Type":"application/json","Access-Control-Allow-Origin":"*"}});
+  if(url.pathname==="/api/press/signup" && req.method==="POST"){
+    const b = await req.json().catch(()=>({}));
+    if(!b.email || !b.consent) return j({ok:false, error:"email + consent:true required"},400);
+    return j({ok:true, message:"Subscribed to Micdom press releases.", entry:{email:b.email.toLowerCase()}});
+  }
+  if(url.pathname==="/api/press/release" && req.method==="POST"){
+    const b = await req.json().catch(()=>({}));
+    if(!b.title || !b.body) return j({ok:false, error:"title + body required"},400);
+    const text = "FOR IMMEDIATE RELEASE\n" + b.title + "\nMicdom AI Records\n\n" + b.body + "\n\nTikTok / YouTube / Rumble: @MicdomAIRecords";
+    return j({ok:true, text});
+  }
+  return null;
+}
+// --- END PRESS ---
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
