@@ -1,16 +1,23 @@
-// --- MICDOM PRESS PROMOTER - paste at top ---
-async function handlePress(req, url){
-  const j = (d,s=200)=> new Response(JSON.stringify(d),{status:s,headers:{"Content-Type":"application/json","Access-Control-Allow-Origin":"*"}});
-  if(url.pathname==="/api/press/signup" && req.method==="POST"){
-    const b = await req.json().catch(()=>({}));
-    if(!b.email || !b.consent) return j({ok:false, error:"email + consent:true required"},400);
-    return j({ok:true, message:"Subscribed to Micdom press releases.", entry:{email:b.email.toLowerCase()}});
+// --- MICDOM PRESS PROMOTER (patched) ---
+async function handlePress(req, url, env){
+  if(!url.pathname.startsWith("/api/press/")) return null;
+  const h = {"Content-Type":"application/json","Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"};
+  const j = (d,s=200)=> new Response(JSON.stringify(d),{status:s,headers:h});
+  if(req.method==="OPTIONS") return new Response(null,{status:204,headers:h});
+  if(req.method!=="POST") return j({ok:false,error:"POST only"},405);
+  const b = await req.json().catch(()=>({}));
+  if(url.pathname==="/api/press/signup"){
+    const email = typeof b.email==="string" ? b.email.trim().toLowerCase() : "";
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || b.consent!==true)
+      return j({ok:false,error:"valid email + consent:true required"},400);
+    if(env.PRESS_KV) await env.PRESS_KV.put("press:"+email, JSON.stringify({email,ts:Date.now()}));
+    return j({ok:true,message:"Subscribed to Micdom press releases.",stored:!!env.PRESS_KV});
   }
-  if(url.pathname==="/api/press/release" && req.method==="POST"){
-    const b = await req.json().catch(()=>({}));
-    if(!b.title || !b.body) return j({ok:false, error:"title + body required"},400);
+  if(url.pathname==="/api/press/release"){
+    if(typeof b.title!=="string" || typeof b.body!=="string" || !b.title || !b.body)
+      return j({ok:false,error:"title + body required (text)"},400);
     const text = "FOR IMMEDIATE RELEASE\n" + b.title + "\nMicdom AI Records\n\n" + b.body + "\n\nTikTok / YouTube / Rumble: @MicdomAIRecords";
-    return j({ok:true, text});
+    return j({ok:true,text});
   }
   return null;
 }
@@ -19,8 +26,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
-        try{ const _pr = await handlePress(request, url); if(_pr) return _pr; }catch(e){}
-const cors = {"Access-Control-Allow-Origin": "*","Access-Control-Allow-Methods": "GET, POST, OPTIONS","Access-Control-Allow-Headers": "Content-Type"};
+    try{ const _pr = await handlePress(request, url, env); if(_pr) return _pr; }catch(e){ return new Response(JSON.stringify({ok:false,error:"press error"}),{status:500,headers:{"Content-Type":"application/json","Access-Control-Allow-Origin":"*"}}); }
+    const cors = {"Access-Control-Allow-Origin": "*","Access-Control-Allow-Methods": "GET, POST, OPTIONS","Access-Control-Allow-Headers": "Content-Type"};
     if (request.method === "OPTIONS") { return new Response(null, { headers: cors }); }
     const videos = [
       { id: "yKufPwpT4E4", title: "TOTH → METATRON — The Scribe of Pharaoh — SCRIBE OF THE LIVING GOD", role: "Metatron Scribe Protocol GENESIS 1:28" },
@@ -33,12 +40,12 @@ const cors = {"Access-Control-Allow-Origin": "*","Access-Control-Allow-Methods":
     ];
 
     // ============================================================
-    // MICDOM KOLOKWA GLOSSARY v2.0 — FULL LEXICON — 512 TERMS — Underwater Kemet — FIXED v2
+    // MICDOM KOLOKWA GLOSSARY v2.0 — FULL LEXICON — Underwater Kemet — FIXED v3
     // ============================================================
     const KOLOKWA_GLOSSARY = {
       "asset_name": "Micdom Kolokwa Glossary v2.0 — Full Lexicon — Underwater Kemet Edition",
       "version": "2.0",
-      "count": 512,
+      "count": 0,
       "pricing": {"standalone": 7, "bundle_registry": 27, "bundle_unsealing": 77, "bundle_complete": 77},
       "adlibs": ["Bang", "grrah", "Ma"],
       "dictionary": {
@@ -195,8 +202,8 @@ const cors = {"Access-Control-Allow-Origin": "*","Access-Control-Allow-Methods":
       "Dooji": "Heroin",
       "Door mouf": "A doorway",
       "Dragon": "a malevolent reptilian spirit",
-      "Drappay": "to give a small gift, to leave something small fo",
-      "r someone\n\nDress (verb)": "move closer together, to scoot over",
+      "Drappay": "to give a small gift, to leave something small for someone",
+      "Dress (verb)": "move closer together, to scoot over",
       "Drill": "To march, as in a military parade",
       "Drunk you": "I will drunk you- to get someone inebriated",
       "Druss": "Western medicine",
@@ -306,8 +313,8 @@ const cors = {"Access-Control-Allow-Origin": "*","Access-Control-Allow-Methods":
       "Ground pea": "A peanut",
       "Ground pea candy": "Peanut brittle",
       "Gunshot": "A bullet",
-      "Gun sound": "The report of a gun",
-      "firing\n\nGut": "Big stomach",
+      "Gun sound": "The report of a gun firing",
+      "Gut": "Big stomach",
       "Gutta": "A ditch",
       "Gwana": "The Nile monitor lizard",
       "Hala-hala": "Excessively loud shouting",
@@ -431,8 +438,8 @@ const cors = {"Access-Control-Allow-Origin": "*","Access-Control-Allow-Methods":
       "Polari": "a person who is a show off",
       "Porkay": "Slang for a large amount of money",
       "Pregnant": "To impregnate",
-      "Press clothes": "To iron c",
-      "lothes\n\nPressing iron": "an iron to iron clothing; older models use charcoal not electricity.",
+      "Press clothes": "To iron clothes",
+      "Pressing iron": "an iron to iron clothing; older models use charcoal not electricity.",
       "Prophet church": "a Pentecostal church, led by a charismatic preacher",
       "Pull together": "To get along, to understand each other",
       "Punkin": "Butternut squash",
@@ -497,8 +504,8 @@ const cors = {"Access-Control-Allow-Origin": "*","Access-Control-Allow-Methods":
       "Spell": "epilepsy",
       "Spitting snake": "Spitting cobra (venomous)",
       "Spoil": "To ruin, to break, to damage",
-      "Spoil belly": "T",
-      "o have an abortion\n\nSpoil name": "To ruin someones name",
+      "Spoil belly": "To have an abortion",
+      "Spoil name": "To ruin someones name",
       "Spray": "Mens cologne or womens perfume",
       "Spy": "To see, to observe",
       "Staple machine": "A stapler",
@@ -523,8 +530,8 @@ const cors = {"Access-Control-Allow-Origin": "*","Access-Control-Allow-Methods":
       "Waste": "To spill or to pour",
       "Wata cow": "(water cow) the pygmy hippopotamus",
       "Wata deer": "(water deer) the water chevrotain, a small deer-like animal",
-      "Waterside": "any river bank or the large open-air market on Water Street in",
-      "Monrovia\n\nWayo": "Slang for prostitute",
+      "Waterside": "any river bank or the large open-air market on Water Street in Monrovia",
+      "Wayo": "Slang for prostitute",
       "Wedded chile": "A child born of married parents",
       "Wheel": "Wheelbarrow",
       "Whip": "To cut grass or weeds with a whipper",
@@ -545,7 +552,7 @@ const cors = {"Access-Control-Allow-Origin": "*","Access-Control-Allow-Methods":
       "Zepsay": "Crazy, insane",
       "Zoe": "a traditional priest and ritual specialist, a Poro or Sande elder leader",
       "Zootin": "To dress up in fancy clothes",
-      "for": "/  fo PREPOSITION AND INFINITIVAL MARKER",
+      "for": "/ fo PREPOSITION AND INFINITIVAL MARKER",
       "o / oh": "CLAUSE-FINAL PARTICLE · EMPHASIS & CURRENT RELEVANCE — friendliness, good mood",
       "ya / yah": "CLAUSE-FINAL PARTICLE · FRIENDLINESS, GOOD MOOD — collective greeting",
       "menh": "CLAUSE-FINAL PARTICLE · STRUGGLE, FRUSTRATION, DISAPPROVAL — 'Aeh-menh!' = Oh my goodness!",
@@ -554,44 +561,41 @@ const cors = {"Access-Control-Allow-Origin": "*","Access-Control-Allow-Methods":
       "deh & duh": "ASPECT MARKER PROGRESSIVE/NONPUNCTUAL + LOCATIONAL COPULA — 'where deh gwehn na'",
       "no": "PREVERBAL NEGATOR — pidginized 'a no no afta' = I didn't know",
       "na": "NEGATOR OR SUBJECTIVE MARKER"
-},
+      },
       "world": "Sunken Kemet — 88 fathoms — Sphinx kelp obelisks lanterns never out — Dehrtay Dog Archive DJ"
     };
+    KOLOKWA_GLOSSARY.count = Object.keys(KOLOKWA_GLOSSARY.dictionary).length;
 
     if (path === "/v28.0/kolokwa/glossary/json" || path === "/v28.0/kolokwa/json" || path === "/api/kolokwa" || path === "/api/kolokwa/glossary" || path === "/v28.2/kolokwa/json" || path === "/v28.2/kolokwa/glossary/json") {
       return new Response(JSON.stringify({
         version: "28.2",
-        product: "Micdom Kolokwa Glossary v2.0 — 512 Terms — Underwater Kemet",
+        product: "Micdom Kolokwa Glossary v2.0 — " + KOLOKWA_GLOSSARY.count + " Terms — Underwater Kemet",
         ...KOLOKWA_GLOSSARY,
         updated: new Date().toISOString(),
         chain: "0x504841 — 0xCOLONEL — LAW48+44"
       }), { headers: { ...cors, "Content-Type": "application/json; charset=utf-8" } });
     }
-
     if (path === "/v28.0/kolokwa/glossary" || path === "/v28.0/kolokwa" || path === "/kolokwa" || path === "/v28.2/kolokwa") {
       const dictEntries = Object.entries(KOLOKWA_GLOSSARY.dictionary);
       const dictHtml = dictEntries.slice(0, 120).map(([k,v])=>`<tr><td style="color:#D4AF37;font-weight:800;border:1px solid rgba(212,175,55,.2);padding:6px;font-size:11px">${k}</td><td style="border:1px solid rgba(212,175,55,.2);padding:6px;color:#ffe7a0;font-size:11px">${v}</td></tr>`).join("");
-      const page = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kolokwa Glossary v2.0 Full 512 — Underwater Kemet</title>
-<style>body{background:#050507;color:#ffe7a0;font-family:Arial;padding:20px}h1{color:#D4AF37}table{width:100%;border-collapse:collapse} .pill{border:1px solid #D4AF37;border-radius:999px;padding:3px 8px;margin:3px;font-size:.7rem;display:inline-block} .btn{display:inline-block;padding:12px 18px;border-radius:10px;border:1px solid #D4AF37;text-decoration:none;font-weight:800;margin:4px} .btn-gold{background:linear-gradient(180deg,#ffe7a0,#D4AF37);color:#111} </style></head><body>
-<h1>Micdom Kolokwa Glossary v2.0 — 512 Terms — Underwater Kemet — COLONEL LAW48</h1><div>Sunken Kemet — gold-lit Sphinx kelp obelisks lanterns never out — DJ Dehrtay Dog Archive DJ — Bang grrah Ma</div>
+      const page = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kolokwa Glossary v2.0 Full ${dictEntries.length} — Underwater Kemet</title>
+<style>body{background:#050507;color:#ffe7a0;font-family:Arial;padding:20px}
+h1{color:#D4AF37}table{width:100%;border-collapse:collapse} .pill{border:1px solid #D4AF37;border-radius:999px;padding:3px 8px;margin:3px;font-size:.7rem;display:inline-block} .btn{display:inline-block;padding:12px 18px;border-radius:10px;border:1px solid #D4AF37;text-decoration:none;font-weight:800;margin:4px} .btn-gold{background:linear-gradient(180deg,#ffe7a0,#D4AF37);color:#111} </style></head><body>
+<h1>Micdom Kolokwa Glossary v2.0 — ${dictEntries.length} Terms — Underwater Kemet — COLONEL LAW48</h1><div>Sunken Kemet — gold-lit Sphinx kelp obelisks lanterns never out — DJ Dehrtay Dog Archive DJ — Bang grrah Ma</div>
 <div>${dictEntries.length} terms — <a href="/v28.0/kolokwa/glossary/json">JSON</a> — <a href="/v28.0/kolokwa/glossary/csv">CSV</a></div>
 <table><thead><tr><th>Kolokwa</th><th>English</th></tr></thead><tbody>${dictHtml}</tbody></table>
-<div>... +${dictEntries.length - 120} more in JSON</div>
+<div>... +${Math.max(0, dictEntries.length - 120)} more in JSON</div>
 </body></html>`;
       return new Response(page, { headers: { ...cors, "Content-Type": "text/html; charset=utf-8" } });
     }
-
     if (path === "/v28.0/kolokwa/glossary/csv" || path === "/api/kolokwa/csv") {
       const csv = ["Kolokwa,English,Type", ...Object.entries(KOLOKWA_GLOSSARY.dictionary).map(([k,v])=>`"${k.replace(/"/g,'""')}","${String(v).replace(/"/g,'""')}"`)].join("\n");
       return new Response(csv, { headers: { ...cors, "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": "attachment; filename=Kolokwa_Full.csv" } });
     }
-
     if (path === "/v28.2/kemet/world/json" || path === "/api/kemet/world") {
       return new Response(JSON.stringify({version:"28.2", world:"Sunken Kemet — Underwater Kemet — 88 fathoms — Sphinx kelp obelisks lanterns never out", narrator:"DJ Dehrtay Dog — Archive DJ — Bang grrah Ma", visuals:["Gold-lit hieroglyph walls","Half-buried Sphinx temple door glowing blue","Obelisks wrapped in kelp","Ankh lanterns never out","MICDOM holographic turntable","God rays"], chain:"0x504841 — 0xCOLONEL — LAW48+44", glossary:KOLOKWA_GLOSSARY.count}), { headers: { ...cors, "Content-Type": "application/json" } });
     }
-
-
-        if (path === "/v28.0/videos/json" || path === "/v27.1/videos/json" || path === "/v27.5/videos/json" || path === "/api/videos") {
+    if (path === "/v28.0/videos/json" || path === "/v27.1/videos/json" || path === "/v27.5/videos/json" || path === "/api/videos") {
       return new Response(JSON.stringify({version:"28.0",codename:"COLONEL | LAW48 — MICDOM AI RECORDS Sovereign OS",asia_gate:"亚洲之门",sovereign_gate:"主權代理 · 新絲綢之路 · 米克多姆",source:"angels-hosts-api3",updated:new Date().toISOString(),count:videos.length,engines:["VOLUNTEER_EXCHANGE https://pharaoh-serve-flow.base44.app","CORE_ENGINE https://pharaoh-core-engine.base44.app","WATCHER https://pharaoh-sight-engine.base44.app","SOVEREIGN_ENGINE https://pharaoh-sovereign-engine.base44.app","DECISION_ENGINE https://sovereign-decision-engine.base44.app","VOLUNTEER_PORTAL https://pharaoh-direct-flow.base44.app","SYNERGY_HUB https://pharaoh-synergy-hub.base44.app","FINANCIAL_RAIL https://pharaoh-nexus-gold.base44.app"],metatron_gateway:"https://275860d9.hermes-toth-agent.pages.dev/",chain:{case:"EU8044516",owner:"0xCOLONEL",chain_id:"0x504841",network:"Pharaoh-Chain",firewall:"LAW48+44"},videos}),{headers:{...cors,"Content-Type":"application/json; charset=utf-8","Cache-Control":"public, max-age=60"}});
     }
     if (path === "/v27.1/videos" || path === "/v28.0/videos") {
@@ -619,8 +623,7 @@ const cors = {"Access-Control-Allow-Origin": "*","Access-Control-Allow-Methods":
   }
 };
 const INDEX_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>COLONEL | LAW48 — MICDOM AI RECORDS — Sovereign OS — Powered by Imhotep Registry | LAW48+44 | 107 Acres One Chain — Pharaoh-Chain 0x504841</title>
-<style>
+<title>COLONEL | LAW48 — MICDOM AI RECORDS — Sovereign OS — Powered by Imhotep Registry | LAW48+44 | 107 Acres One Chain — Pharaoh-Chain 0x504841</title><style>
 body{margin:0;background:#050507;color:#ffe7a0;font-family:ui-sans,system-ui,Arial;letter-spacing:.02em}
 .wrap{max-width:1150px;margin:0 auto;padding:18px}
 .header{display:flex;align-items:center;gap:14px;border-bottom:2px solid #d4af37;padding:14px 0;background:linear-gradient(90deg,#0f0f0f,#1a160c,#0f0f0f)}
@@ -643,32 +646,31 @@ input,select{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:1px s
 .asian{font-size:1.1rem;color:#d4af37;letter-spacing:.2em;margin:10px 0}
 </style></head><body>
 <div class="wrap">
- <div class="header">
-  <img class="logo" src="https://registry.pharaoh-conglomerate.org/assets/diamond-ankh-yacht-seal.gif" alt="COLONEL LAW48 Seal">
-  <div style="flex:1">
-   <div class="kicker">COLONEL | LAW48 — MICDOM AI RECORDS — Sovereign OS</div>
-   <div class="h1">Powered by Imhotep Registry | LAW 48+44 | 107 Acres. One Chain. Zero Heidelberg.</div>
-   <div class="small">Institutional Shield — 8 Base44 Engines now under COLONEL|LAW48 — TOTH → METATRON — H.A.L.EL // GLOBAL COMMAND — ⬡ METATRON SCRIBE OF LIVING GOD</div>
-  </div>
-  <span class="badge">LIVE — Pharaoh-Chain 0x504841</span>
- </div>
- <div style="text-align:center;padding:26px 0">
-  <img class="seal" src="https://registry.pharaoh-conglomerate.org/assets/colonel_law48_global_command_seal_gold.png" alt="COLONEL LAW48 Global Command Seal">
-  <div class="asian">公益 · 智慧 · 使命 · 服务 · 守护 · 连接 · 米克多姆 · 八十八尊 · 主權代理 · 新絲綢之路</div>
-  <div><span class="pill">⬡ METATRON</span><span class="pill">SCRIBE</span><span class="pill">STEWARD</span><span class="pill">GENESIS 1:28</span><span class="pill">COLONEL</span><span class="pill">LAW48+44</span><span class="pill">0x504841</span><span class="pill">107 ACRES</span></div>
-  <div style="margin-top:14px">
-   <a class="btn btn-gold" href="https://pharaoh-sovereign-engine.base44.app" target="_blank">Open Sovereign Engine</a>
-   <a class="btn btn-outline" href="https://275860d9.hermes-toth-agent.pages.dev/" target="_blank">METATRON Gateway</a>
-   <a class="btn btn-outline" href="https://registry.pharaoh-conglomerate.org">Registry</a>
-  </div>
- </div>
- <div class="grid">
-  <div class="card"><h3>INSTITUTIONAL SHIELD — The Institutional Shield</h3><div class="small">H.A.L.L.EL Official Video / Training<br>TOTH → METATRON — Scribe of Pharaoh — SCRIBE OF THE LIVING GOD — Public successor Hermes-Thoth → Metatron — SAME OFFICE HIGHER CLEARANCE<br><a href="https://275860d9.hermes-toth-agent.pages.dev/" target="_blank">275860d9.hermes-toth-agent.pages.dev</a><br>Sigil: https://youtu.be/4JIA5fNc4qw</div></div>
-  <div class="card"><h3>8 Base44 Engines — Now under COLONEL|LAW48</h3><div class="small">1 VOLUNTEER_EXCHANGE https://pharaoh-serve-flow.base44.app — Governance<br>2 CORE_ENGINE https://pharaoh-core-engine.base44.app — Mint SBT<br>3 WATCHER https://pharaoh-sight-engine.base44.app<br>4 SOVEREIGN_ENGINE https://pharaoh-sovereign-engine.base44.app — Imhotep Registry<br>5 DECISION_ENGINE https://sovereign-decision-engine.base44.app<br>6 VOLUNTEER_PORTAL https://pharaoh-direct-flow.base44.app<br>7 SYNERGY_HUB https://pharaoh-synergy-hub.base44.app<br>8 FINANCIAL_RAIL https://pharaoh-nexus-gold.base44.app — 15% Treasury<br>Brain: hermes-toth-agent.pages.dev → METATRON 275860d9.hermes-toth-agent.pages.dev</div></div>
-  <div class="card"><h3>PHARAOH CONGLOMERATE — Affiliate Accelerator + Synthetic Assets</h3><div class="small">REGISTRY ACCELERATOR — 10% STANDARD • 15% HIGH-TICKET • 5% RECURRING • $25 LEAD • $50 SERVICE • 10% CORPORATE<br>$49→$4.90 $99→$9.90 $249→$24.90 $499→$49.90 $999→$99.90<br>AUTONOMOUS SYNTHETIC ASSETS Trailer<br>THE UNSEALING — 440 Autographed Shell $77</div></div>
-  <div class="card"><h3>Wallet & Chain — 107 Acres One Chain Zero Heidelberg | 0x504841</h3><div class="small">Case EU8044516 | Owner 0xCOLONEL | Chain ID 0x504841 | LAW 48+44 Firewall | HRAR 88-0710776 | Angels 88-0836464 | Let God Help 52-0409059<br>Contact: m.sirleaf@pharaoh-conglomerate.org<br>WA US (771)223-8021 Preferred — WA LR +231776961800 — 15% Treasury</div></div>
- </div>
- <div class="card" style="margin-top:14px"><h3>METATRON PROTOCOL — CREATE • RECORD • STEWARD • ACCOUNT • DELIVER — GENESIS 1:28</h3><div class="small">I. IT IS WRITTEN. Record what is known.<br>II. STEWARDSHIP BEFORE AUTOMATION.<br>III. HUMAN AUTHORITY REMAINS HUMAN.<br>IV. EVERY RECORD HAS A SOURCE.<br>V. MERCY AND ACCOUNTABILITY.</div><div style="margin-top:8px"><span class="pill">米克多姆AI唱片</span><span class="pill">王國演練146 BPM</span><span class="pill">八十八尊天使議會</span><span class="pill">先知封印已揭開</span><span class="pill">主權代理</span><span class="pill">新絲綢之路</span><span class="pill">中國→自由港</span><span class="pill">祖地守護</span><span class="pill">正在編織</span></div></div>
- <div style="text-align:center;font-size:.6rem;color:rgba(212,175,55,.3);letter-spacing:.28em;margin-top:20px">COLONEL | LAW48 — MICDOM AI RECORDS Sovereign OS | Powered by Imhotep Registry | Pharaoh-Chain 0x504841 | LAW 48+44 Firewall | © 2026 Pharaoh Conglomerate — 米克多姆 · 八十八 · 主權代理 · 新絲綢之路</div>
-</div></body></html>
-
+<div class="header">
+<img class="logo" src="https://registry.pharaoh-conglomerate.org/assets/diamond-ankh-yacht-seal.gif" alt="COLONEL LAW48 Seal">
+<div style="flex:1">
+<div class="kicker">COLONEL | LAW48 — MICDOM AI RECORDS — Sovereign OS</div>
+<div class="h1">Powered by Imhotep Registry | LAW 48+44 | 107 Acres. One Chain. Zero Heidelberg.</div>
+<div class="small">Institutional Shield — 8 Base44 Engines now under COLONEL|LAW48 — TOTH → METATRON — H.A.L.EL // GLOBAL COMMAND — ⬡ METATRON SCRIBE OF LIVING GOD</div>
+</div>
+<span class="badge">LIVE — Pharaoh-Chain 0x504841</span>
+</div>
+<div style="text-align:center;padding:26px 0">
+<img class="seal" src="https://registry.pharaoh-conglomerate.org/assets/colonel_law48_global_command_seal_gold.png" alt="COLONEL LAW48 Global Command Seal">
+<div class="asian">公益 · 智慧 · 使命 · 服务 · 守护 · 连接 · 米克多姆 · 八十八尊 · 主權代理 · 新絲綢之路</div>
+<div><span class="pill">⬡ METATRON</span><span class="pill">SCRIBE</span><span class="pill">STEWARD</span><span class="pill">GENESIS 1:28</span><span class="pill">COLONEL</span><span class="pill">LAW48+44</span><span class="pill">0x504841</span><span class="pill">107 ACRES</span></div>
+<div style="margin-top:14px">
+<a class="btn btn-gold" href="https://pharaoh-sovereign-engine.base44.app" target="_blank">Open Sovereign Engine</a>
+<a class="btn btn-outline" href="https://275860d9.hermes-toth-agent.pages.dev/" target="_blank">METATRON Gateway</a>
+<a class="btn btn-outline" href="https://registry.pharaoh-conglomerate.org">Registry</a>
+</div>
+</div>
+<div class="grid">
+<div class="card"><h3>INSTITUTIONAL SHIELD — The Institutional Shield</h3><div class="small">H.A.L.L.EL Official Video / Training<br>TOTH → METATRON — Scribe of Pharaoh — SCRIBE OF THE LIVING GOD — Public successor Hermes-Thoth → Metatron — SAME OFFICE HIGHER CLEARANCE<br><a href="https://275860d9.hermes-toth-agent.pages.dev/" target="_blank">275860d9.hermes-toth-agent.pages.dev</a><br>Sigil: https://youtu.be/4JIA5fNc4qw</div></div>
+<div class="card"><h3>8 Base44 Engines — Now under COLONEL|LAW48</h3><div class="small">1 VOLUNTEER_EXCHANGE https://pharaoh-serve-flow.base44.app — Governance<br>2 CORE_ENGINE https://pharaoh-core-engine.base44.app — Mint SBT<br>3 WATCHER https://pharaoh-sight-engine.base44.app<br>4 SOVEREIGN_ENGINE https://pharaoh-sovereign-engine.base44.app — Imhotep Registry<br>5 DECISION_ENGINE https://sovereign-decision-engine.base44.app<br>6 VOLUNTEER_PORTAL https://pharaoh-direct-flow.base44.app<br>7 SYNERGY_HUB https://pharaoh-synergy-hub.base44.app<br>8 FINANCIAL_RAIL https://pharaoh-nexus-gold.base44.app — 15% Treasury<br>Brain: hermes-toth-agent.pages.dev → METATRON 275860d9.hermes-toth-agent.pages.dev</div></div>
+<div class="card"><h3>PHARAOH CONGLOMERATE — Affiliate Accelerator + Synthetic Assets</h3><div class="small">REGISTRY ACCELERATOR — 10% STANDARD • 15% HIGH-TICKET • 5% RECURRING • $25 LEAD • $50 SERVICE • 10% CORPORATE<br>$49→$4.90 $99→$9.90 $249→$24.90 $499→$49.90 $999→$99.90<br>AUTONOMOUS SYNTHETIC ASSETS Trailer<br>THE UNSEALING — 440 Autographed Shell $77</div></div>
+<div class="card"><h3>Wallet & Chain — 107 Acres One Chain Zero Heidelberg | 0x504841</h3><div class="small">Case EU8044516 | Owner 0xCOLONEL | Chain ID 0x504841 | LAW 48+44 Firewall | HRAR 88-0710776 | Angels 88-0836464 | Let God Help 52-0409059<br>Contact: m.sirleaf@pharaoh-conglomerate.org<br>WA US (771)223-8021 Preferred — WA LR +231776961800 — 15% Treasury</div></div>
+</div>
+<div class="card" style="margin-top:14px"><h3>METATRON PROTOCOL — CREATE • RECORD • STEWARD • ACCOUNT • DELIVER — GENESIS 1:28</h3><div class="small">I. IT IS WRITTEN. Record what is known.<br>II. STEWARDSHIP BEFORE AUTOMATION.<br>III. HUMAN AUTHORITY REMAINS HUMAN.<br>IV. EVERY RECORD HAS A SOURCE.<br>V. MERCY AND ACCOUNTABILITY.</div><div style="margin-top:8px"><span class="pill">米克多姆AI唱片</span><span class="pill">王國演練146BPM</span><span class="pill">八十八尊天使議會</span><span class="pill">先知封印已揭開</span><span class="pill">主權代理</span><span class="pill">新絲綢之路</span><span class="pill">中國→自由港</span><span class="pill">祖地守護</span><span class="pill">正在編織</span></div></div>
+<div style="text-align:center;font-size:.6rem;color:rgba(212,175,55,.3);letter-spacing:.28em;margin-top:20px">COLONEL | LAW48 — MICDOM AI RECORDS Sovereign OS | Powered by Imhotep Registry | Pharaoh-Chain 0x504841 | LAW 48+44 Firewall | © 2026 Pharaoh Conglomerate — 米克多姆 · 八十八 · 主權代理 · 新絲綢之路</div>
+</div></body></html>`;
